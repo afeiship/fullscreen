@@ -32,6 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 无 UMD 构建（原 tsup 的 umd 分支已删除）
 
 文档站与 PWA：
+- `__sites__/README.md` 是文档站目录的维护说明（新增页面、PWA 与构建指纹、本地与部署流程），不作为站点页面发布（`route.exclude`）
 - `rspress.config.ts` 在**仓库根**（Rspress CLI 默认发现），文档源（mdx / 静态资源 / PWA 组件）仍在 `__sites__/`，配置里用 `root: __sites__` 指过去
 - 页面顺序由 `__sites__/_meta.json` 控制
 - `__sites__/public/sw.js`、manifest、图标和 `__sites__/_pwa-update.tsx` 用于文档站 PWA

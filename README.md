@@ -59,6 +59,7 @@ Exported types: `FullscreenRequestOptions`, `FullscreenCapableElement`, `Fullscr
 - [基础用法](./__sites__/basic-usage.mdx): request, exit, toggle, events and SSR
 - [API](./__sites__/api.mdx): exports and type definitions
 - [迁移说明](./__sites__/migration.mdx): changes from the legacy tsup/UMD setup
+- [文档站维护说明](./__sites__/README.md): `__sites__` structure, page conventions and PWA build
 
 ## Development
 

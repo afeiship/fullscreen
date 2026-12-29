@@ -69,6 +69,7 @@ fullscreen/
 ├── __tests__/            # Bun test specs
 ├── __sites__/            # Rspress docs source, PWA manifest, icons, and sw.js
 │   ├── _pwa-update.tsx   # Rspress global PWA update component
+│   ├── README.md         # Docs-site maintenance guide (excluded from routes)
 │   ├── index.mdx         # Docs pages (basic-usage, api, migration)
 │   └── public/
 ├── scripts/stamp.mjs     # Write build hash into the documentation Service Worker

@@ -12,6 +12,10 @@ export default defineConfig({
   description: 'Fullscreen API.',
   lang: 'zh',
   base: BASE,
+  // __sites__/README.md 是维护说明，不作为站点页面发布
+  route: {
+    exclude: ['README.md']
+  },
   head: [
     ['link', { rel: 'manifest', href: `${BASE}manifest.webmanifest` }],
     ['link', { rel: 'icon', type: 'image/png', href: `${BASE}icon-192.png` }],
