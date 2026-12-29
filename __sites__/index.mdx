@@ -1,0 +1,67 @@
+---
+overview: true
+title: 介绍
+---
+
+# fullscreen
+
+`@jswork/fullscreen` 是浏览器 Fullscreen API 的轻量封装：统一标准 API 与 `webkit` / `moz` / `ms` 前缀，提供进入、退出、切换、状态监听，并在 SSR 环境下安全降级。
+
+## 安装
+
+```bash
+pnpm add @jswork/fullscreen
+```
+
+## 快速开始
+
+```ts
+import fullscreen from '@jswork/fullscreen';
+
+// 进入全屏（默认 document.documentElement）
+await fullscreen.request();
+
+// 退出全屏
+await fullscreen.exit();
+
+// 切换全屏状态
+await fullscreen.toggle();
+
+// 获取当前状态
+fullscreen.isFullscreen; // boolean
+fullscreen.isEnabled;    // boolean
+
+// 监听状态变化
+const subscription = fullscreen.on((event) => {
+  console.log('fullscreen changed:', event.type, fullscreen.isFullscreen);
+});
+subscription.destroy();
+```
+
+## 核心特性
+
+- **跨浏览器**：按标准 → `moz` → `ms` → `webkit` 顺序探测方法与事件，自动同步 `isFullscreen`。
+- **SSR 安全**：模块加载与所有方法在缺少 `document` 时安全返回，不抛异常。
+- **零依赖**：构建产物为 ESM + CJS + `.d.ts`，无运行时依赖。
+- **类型完备**：导出 `FullscreenRequestOptions`、`FullscreenDocument`、`FullscreenCapableElement`、`FullscreenChangeHandler`、`FullscreenListener`。
+
+## 命令
+
+```bash
+pnpm typecheck   # TypeScript 类型检查
+pnpm test        # Bun 单元测试
+pnpm build       # rslib 构建 CJS + ESM + d.ts
+pnpm docs:dev    # 启动 Rspress 文档站
+pnpm docs:build  # 构建文档站到 doc_build/，并写入 Service Worker 构建指纹
+```
+
+## 目录
+
+```text
+├── src/                 # 库源码（index.ts / types.ts）
+├── __tests__/           # Bun 测试
+├── __sites__/           # Rspress 文档源、PWA manifest、SW 和更新提示组件
+├── scripts/stamp.mjs    # 把构建指纹写入文档站 SW
+├── rslib.config.ts      # 库构建配置
+└── tsconfig.json
+```

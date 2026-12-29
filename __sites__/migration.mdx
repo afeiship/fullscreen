@@ -1,0 +1,34 @@
+---
+title: 迁移说明
+description: 从 tsup / UMD 模板迁移到 rslib 架构的变更
+---
+
+# 迁移说明
+
+仓库已按 `@jswork/http-schema` 的工具链与文档站方案重构，构建、测试与包入口有如下变化。
+
+## 构建与包入口
+
+- 构建工具从 `tsup` 迁移到 `rslib`，产物为 `dist/index.esm.js`、`dist/index.cjs.js`、`dist/index.d.ts`（含 sourcemap 与 banner）。
+- 移除了 UMD 产物（`dist/index.umd.js`），`package.json` 不再提供 `browser` 字段，改为 `exports` 条件导出。
+- CommonJS 使用方式从全局 `window.fullscreen` / `require('@jswork/fullscreen')` 变为 `require('@jswork/fullscreen').default`。
+- 删除遗留的模板文件 `global.d.ts`；类型由 `dist/index.d.ts` 提供，无需再手动添加 `/// <reference types="@jswork/fullscreen/global.d.ts" />`。
+
+## 测试与包管理
+
+- 包管理器统一为 `pnpm`，`pnpm-lock.yaml` 纳入版本管理。
+- 测试框架从 `jest` 迁移到 `bun test`。
+- 新增 `pnpm typecheck`、`pnpm dev`、`pnpm docs:dev`、`pnpm docs:build`、`pnpm docs:preview`。
+
+## 文档站
+
+- `docs/index.html` 示例页由 Rspress v2 文档站替代，文档源位于 `__sites__/`。
+- 构建产物输出到 `doc_build/`，并由 GitHub Actions 部署到 GitHub Pages。
+- 文档站内置 PWA：Service Worker 等待用户确认后更新，不主动调用 `skipWaiting()`。
+
+## 运行时行为改进
+
+- 模块加载不再无条件访问 `document`，可在 SSR 环境直接导入。
+- 初次加载即从当前 `document.fullscreenElement` 初始化 `isFullscreen`，不再固定为 `false`。
+- 修复 `webkitRequestFullscreen` 被误调用为 `webkitRequestFullScreen` 的问题，并监听各浏览器前缀的变化事件。
+- `request()` 支持传递 `FullscreenOptions`。

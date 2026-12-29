@@ -3,9 +3,10 @@
     "requireCleanWorkingDir": false
   },
   "hooks": {
+    "before:init": ["pnpm run test"],
     "after:init": ["t2k"],
-    "after:bump": ["npm run build"],
-    "after:release": ["npm pkg get name | cnpm sync"]
+    "after:bump": ["pnpm run build"],
+    "after:release": ["pnpm pkg get name | cnpm sync"]
   },
   "github": {
     "release": true,

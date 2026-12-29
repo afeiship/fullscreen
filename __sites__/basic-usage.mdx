@@ -1,0 +1,65 @@
+---
+title: 基础用法
+description: 进入、退出、切换全屏与事件监听
+---
+
+# 基础用法
+
+## 进入与退出
+
+```ts
+import fullscreen from '@jswork/fullscreen';
+
+// 对根元素进入全屏
+await fullscreen.request();
+
+// 对指定元素进入全屏，并传递 requestFullscreen 选项
+const player = document.querySelector<HTMLElement>('#player')!;
+await fullscreen.request(player, { navigationUI: 'hide' });
+
+// 退出全屏
+await fullscreen.exit();
+```
+
+已进入全屏时再次调用 `request()`、未进入全屏时调用 `exit()`，都会直接返回已完成的 Promise，不会重复触发浏览器 API。
+
+## 切换与显式设定
+
+```ts
+await fullscreen.toggle();        // 切换当前状态
+await fullscreen.toggle(player);  // 切换，并在进入时对 player 请求全屏
+
+await fullscreen.to(true);        // 等价于 request()
+await fullscreen.to(false);       // 等价于 exit()
+```
+
+## 状态查询
+
+```ts
+fullscreen.isEnabled;    // 浏览器是否允许全屏（对应 fullscreenEnabled）
+fullscreen.isFullscreen; // 当前是否处于全屏（对应 fullscreenElement）
+```
+
+`isFullscreen` 会在浏览器触发 `fullscreenchange`（含各前缀事件）时自动更新；若页面状态由其他代码改变，也可手动调用 `fullscreen.sync()` 重新同步。
+
+## 监听变化
+
+```ts
+const res = fullscreen.on((event) => {
+  console.log(event.type, fullscreen.isFullscreen);
+});
+
+// 不再需要时移除监听
+res.destroy();
+```
+
+监听会注册标准事件与 `webkitfullscreenchange`、`mozfullscreenchange`、`MSFullscreenChange`，`destroy()` 会一并移除；内部用于同步状态的监听会保留。
+
+## 浏览器与 SSR
+
+不支持 Fullscreen API 的环境（如部分小程序、SSR 服务端）中，`isEnabled` 返回 `false`，`request` / `exit` / `toggle` / `to` / `on` 均安全返回，不会抛出异常。
+
+## 相关
+
+- [API](/api)
+- [迁移说明](/migration)

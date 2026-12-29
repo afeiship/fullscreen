@@ -1,0 +1,6 @@
+[
+  { "type": "file", "name": "index", "label": "介绍" },
+  { "type": "file", "name": "basic-usage", "label": "基础用法" },
+  { "type": "file", "name": "api", "label": "API" },
+  { "type": "file", "name": "migration", "label": "迁移说明" }
+]

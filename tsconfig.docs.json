@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["rspress.config.ts", "node_modules/@types"]
+}
