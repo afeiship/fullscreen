@@ -1,6 +1,6 @@
 ---
 title: 基础用法
-description: 进入、退出、切换全屏与事件监听
+description: 进入、退出、切换全屏、事件监听与 iOS 视频原生全屏回退
 ---
 
 # 基础用法
@@ -11,7 +11,8 @@ description: 进入、退出、切换全屏与事件监听
 import fullscreen from '@jswork/fullscreen';
 
 // 对根元素进入全屏
-await fullscreen.request();
+const result = await fullscreen.request();
+result.via; // 'element' | 'video-native' | 'none'
 
 // 对指定元素进入全屏，并传递 requestFullscreen 选项
 const player = document.querySelector<HTMLElement>('#player')!;
@@ -36,17 +37,19 @@ await fullscreen.to(false);       // 等价于 exit()
 ## 状态查询
 
 ```ts
-fullscreen.isEnabled;    // 浏览器是否允许全屏（对应 fullscreenEnabled）
-fullscreen.isFullscreen; // 当前是否处于全屏（对应 fullscreenElement）
+fullscreen.isEnabled;    // 文档级元素全屏开关（对应 fullscreenEnabled），iPhone 上通常为 false
+fullscreen.isFullscreen; // 当前是否处于全屏（元素全屏或视频原生全屏）
+fullscreen.via;          // 'element' | 'video-native' | 'none'
+fullscreen.canRequest(player, { video }); // 该目标是否存在任意可用全屏路径
 ```
 
-`isFullscreen` 会在浏览器触发 `fullscreenchange`（含各前缀事件）时自动更新；若页面状态由其他代码改变，也可手动调用 `fullscreen.sync()` 重新同步。
+`isFullscreen` 会在浏览器触发 `fullscreenchange`（含各前缀事件）、或 iOS 视频原生全屏事件时自动更新；若页面状态由其他代码改变，也可手动调用 `fullscreen.sync()` 重新同步。
 
 ## 监听变化
 
 ```ts
 const res = fullscreen.on((event) => {
-  console.log(event.type, fullscreen.isFullscreen);
+  console.log(event.type, fullscreen.isFullscreen, fullscreen.via);
 });
 
 // 不再需要时移除监听
@@ -55,11 +58,58 @@ res.destroy();
 
 监听会注册标准事件与 `webkitfullscreenchange`、`mozfullscreenchange`、`MSFullscreenChange`，`destroy()` 会一并移除；内部用于同步状态的监听会保留。
 
+## iOS iPhone / WKWebView 视频原生全屏
+
+iPhone Safari 与所有 iOS WKWebView（微信、小程序 web-view、自研 App 内嵌）**不支持对普通 `<div>` 的元素级 Fullscreen API**，`requestFullscreen` 不存在、`document.fullscreenEnabled` 不可用，也不会派发 document 上的 `fullscreenchange`。此时唯一广泛可用的是 `<video>` 上非标准的 `webkitEnterFullscreen()`，进入的是 **iOS 系统原生播放器**：
+
+- 系统播放器接管画面与控件，容器内自定义控件（进度条、播放按钮、全屏按钮）**不会跟随进入**；
+- 用户在系统播放器里可以暂停、拖动进度，点「完成」返回网页；
+- 系统播放器的进入/退出事件 `webkitbeginfullscreen` / `webkitendfullscreen` 派发给 `<video>` 元素，而不是 `document`。
+
+库会自动完成回退：**元素级方法存在时走 DOM 全屏（桌面 / Android / iPadOS 16.4+，自定义控件保留）；不存在时在目标容器内查找 `<video>`（或使用 `options.video` 显式指定），调用 `webkitEnterFullscreen()`**。
+
+```ts
+const stage = document.querySelector<HTMLElement>('.player-stage')!;
+const video = stage.querySelector<HTMLVideoElement>('video')!;
+
+// 容器元素全屏可用时走 DOM 全屏；iPhone 上自动回退到 video 系统播放器
+const result = await fullscreen.request(stage, { video });
+
+if (!result.ok) {
+  // 两种能力都没有（如不支持的容器），不要乐观地把按钮置为全屏态
+  console.warn('fullscreen unavailable:', result.reason);
+}
+```
+
+多段视频、或容器内有多个 `<video>` 时，建议用 `options.video` 显式指定当前正在播放的那一个，避免 `querySelector('video')` 取到非预期元素。
+
+### 手势同步栈
+
+`webkitEnterFullscreen()` 必须在用户点击 / 触摸事件的**同步调用栈**内执行，不能先 `await fetch()`、`await 解码` 或 `setTimeout` 之后再调用，否则会被 iOS 拒绝。`request()` 内部在同一次同步执行中完成能力探测与原生调用，调用方不要在 `request()` 之前插入 `await`。
+
+### 退出与状态对齐
+
+iPhone Safari 通常**没有** `video.webkitExitFullscreen()`，`exit()` 会返回 `{ ok: false, via: 'video-native', reason: 'unsupported' }` 且不改变状态；用户通过系统播放器的「完成」按钮退出，`webkitendfullscreen` 会把 `isFullscreen` 复位并触发 `on` 回调。
+
+退出后自定义播放器 UI 不会自动同步系统播放器内的操作，需要在变化回调里按真实元素状态对齐：
+
+```ts
+fullscreen.on((event) => {
+  if (fullscreen.isFullscreen) return;
+  // 从视频原生全屏退出时，系统播放器内可能暂停过或拖动过进度
+  const video = stage.querySelector('video');
+  if (video) {
+    playing.value = !video.paused;
+    currentTime.value = video.currentTime;
+  }
+});
+```
+
+### iframe 与宿主容器
+
+- iframe 内嵌时，元素级全屏需要 `<iframe allow="fullscreen">`（旧属性 `allowfullscreen`），否则会被 Permissions Policy 拒绝；视频原生全屏在多数 iOS WKWebView 中可用，但个别宿主（如部分微信 / 小程序容器）可能拦截，需在目标容器内真机验证。
+- 系统原生播放器是 iOS 行为，无法用 CSS 伪全屏替代；若宿主彻底禁用 `webkitEnterFullscreen`，需要改用 CSS 伪全屏方案，不属于本库范围。
+
 ## 浏览器与 SSR
 
-不支持 Fullscreen API 的环境（如部分小程序、SSR 服务端）中，`isEnabled` 返回 `false`，`request` / `exit` / `toggle` / `to` / `on` 均安全返回，不会抛出异常。
-
-## 相关
-
-- [API](/api)
-- [迁移说明](/migration)
+不支持 Fullscreen API 且没有可用视频回退的环境（如部分小程序、SSR 服务端）中，`isEnabled` 返回 `false`，`canRequest` 返回 `false`，`request` / `exit` / `toggle` / `to` 会 resolve 一个 `ok: false` 的结果对象，`on` 返回空句柄，均不会抛出异常。

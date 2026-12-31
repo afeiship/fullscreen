@@ -1,32 +1,47 @@
 ---
 title: 迁移说明
-description: 从 tsup / UMD 模板迁移到 rslib 架构的变更
+description: 版本升级与从 tsup / UMD 模板迁移到 rslib 架构的变更
 ---
 
 # 迁移说明
 
+## 1.1.x → 1.2.0
+
+1.2.0 新增 iPhone Safari / iOS WKWebView 的视频原生全屏自动回退，并把操作结果显式化。
+
+- **返回值变化（兼容）**：`request` / `exit` / `toggle` / `to` 的返回类型从 `Promise<void>` 变为 `Promise<FullscreenResult>`。忽略返回值的调用方无需任何改动；`FullscreenResult` 包含 `ok`、`via`（`'element' | 'video-native' | 'none'`）、`target`、`reason`、`error`。
+- **不再静默成功**：环境既不支持元素级全屏、也没有可用的视频原生入口时，`request()` 由原来的 `resolve(undefined)` 改为 `resolve({ ok: false, via: 'none', reason: 'unsupported' })`。仅当测试或代码显式断言结果为 `undefined` 时需要调整。
+- **新增能力**：
+  - 目标容器缺少元素级 API 时，自动回退到 `video.webkitEnterFullscreen()`（可用 `options.video` 显式指定视频）；
+  - 新增静态属性 `via` 与方法 `canRequest(element?, options?)`；
+  - `on(handler)` 回调签名不变；iOS 视频全屏的 `webkitbeginfullscreen` / `webkitendfullscreen` 被归一化为 document 上的合成 `fullscreenchange`，`event.detail` 为 `{ via, target }`；
+  - 新增类型 `FullscreenResult`、`FullscreenVia`、`FullscreenChangeDetail`、`FullscreenChangeEvent`、`WebkitFullscreenVideo`。
+- **行为变化**：在 iPhone 上对包含 `<video>` 的容器调用 `request()`，此前会静默无反应，现在会拉起 iOS 系统播放器。系统播放器会接管自定义控件，退出后需按 `video.paused` / `video.currentTime` 对齐自定义 UI（见[基础用法](/basic-usage#ios-iphone--wkwebview-视频原生全屏)）。
+
+## 从 tsup / UMD 模板迁移到 rslib 架构
+
 仓库已按 `@jswork/http-schema` 的工具链与文档站方案重构，构建、测试与包入口有如下变化。
 
-## 构建与包入口
+### 构建与包入口
 
 - 构建工具从 `tsup` 迁移到 `rslib`，产物为 `dist/index.esm.js`、`dist/index.cjs.js`、`dist/index.d.ts`（含 sourcemap 与 banner）。
 - 移除了 UMD 产物（`dist/index.umd.js`），`package.json` 不再提供 `browser` 字段，改为 `exports` 条件导出。
 - CommonJS 使用方式从全局 `window.fullscreen` / `require('@jswork/fullscreen')` 变为 `require('@jswork/fullscreen').default`。
 - 删除遗留的模板文件 `global.d.ts`；类型由 `dist/index.d.ts` 提供，无需再手动添加 `/// <reference types="@jswork/fullscreen/global.d.ts" />`。
 
-## 测试与包管理
+### 测试与包管理
 
 - 包管理器统一为 `pnpm`，`pnpm-lock.yaml` 纳入版本管理。
 - 测试框架从 `jest` 迁移到 `bun test`。
 - 新增 `pnpm typecheck`、`pnpm dev`、`pnpm docs:dev`、`pnpm docs:build`、`pnpm docs:preview`。
 
-## 文档站
+### 文档站
 
 - `docs/index.html` 示例页由 Rspress v2 文档站替代，文档源位于 `__sites__/`。
 - 构建产物输出到 `doc_build/`，并由 GitHub Actions 部署到 GitHub Pages。
 - 文档站内置 PWA：Service Worker 等待用户确认后更新，不主动调用 `skipWaiting()`。
 
-## 运行时行为改进
+### 运行时行为改进
 
 - 模块加载不再无条件访问 `document`，可在 SSR 环境直接导入。
 - 初次加载即从当前 `document.fullscreenElement` 初始化 `isFullscreen`，不再固定为 `false`。

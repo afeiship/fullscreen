@@ -5,7 +5,7 @@ title: 介绍
 
 # fullscreen
 
-`@jswork/fullscreen` 是浏览器 Fullscreen API 的轻量封装：统一标准 API 与 `webkit` / `moz` / `ms` 前缀，提供进入、退出、切换、状态监听，并在 SSR 环境下安全降级。
+`@jswork/fullscreen` 是浏览器 Fullscreen API 的轻量封装：统一标准 API 与 `webkit` / `moz` / `ms` 前缀，提供进入、退出、切换、状态监听，并在 SSR 环境下安全降级。iPhone Safari / iOS WKWebView 不支持元素级全屏时，会自动回退到 `<video>.webkitEnterFullscreen()` 系统播放器。
 
 ## 安装
 
@@ -18,8 +18,8 @@ pnpm add @jswork/fullscreen
 ```ts
 import fullscreen from '@jswork/fullscreen';
 
-// 进入全屏（默认 document.documentElement）
-await fullscreen.request();
+const result = await fullscreen.request();
+result.via; // 'element' | 'video-native' | 'none'
 
 // 退出全屏
 await fullscreen.exit();
@@ -30,8 +30,9 @@ await fullscreen.toggle();
 // 获取当前状态
 fullscreen.isFullscreen; // boolean
 fullscreen.isEnabled;    // boolean
+fullscreen.via;          // 当前通道
 
-// 监听状态变化
+// 监听状态变化（iOS 视频原生全屏事件也会归一化到这里）
 const subscription = fullscreen.on((event) => {
   console.log('fullscreen changed:', event.type, fullscreen.isFullscreen);
 });
@@ -41,9 +42,11 @@ subscription.destroy();
 ## 核心特性
 
 - **跨浏览器**：按标准 → `moz` → `ms` → `webkit` 顺序探测方法与事件，自动同步 `isFullscreen`。
+- **iOS 视频原生兜底**：iPhone Safari / WKWebView 没有元素级 Fullscreen API 时，自动对容器内 `<video>`（或 `options.video` 指定的视频）调用 `webkitEnterFullscreen()` 进入系统播放器，并把 `webkitbegin/endfullscreen` 归一化为 document 上的 `fullscreenchange`。
+- **结果可判定**：`request` / `exit` / `toggle` / `to` 返回 `FullscreenResult`（`ok` / `via` / `reason`），不支持时明确返回 `ok: false`，不再静默成功；`canRequest` 可预先判断可用性。
 - **SSR 安全**：模块加载与所有方法在缺少 `document` 时安全返回，不抛异常。
 - **零依赖**：构建产物为 ESM + CJS + `.d.ts`，无运行时依赖。
-- **类型完备**：导出 `FullscreenRequestOptions`、`FullscreenDocument`、`FullscreenCapableElement`、`FullscreenChangeHandler`、`FullscreenListener`。
+- **类型完备**：导出 `FullscreenResult`、`FullscreenVia`、`FullscreenChangeDetail`、`FullscreenRequestOptions`、`WebkitFullscreenVideo`、`FullscreenDocument`、`FullscreenCapableElement`、`FullscreenChangeHandler`、`FullscreenListener`。
 
 ## 命令
 

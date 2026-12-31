@@ -1,6 +1,6 @@
 ---
 title: API
-description: 默认导出与类型定义
+description: 默认导出、返回结果与类型定义
 ---
 
 # API
@@ -18,34 +18,76 @@ import fullscreen from '@jswork/fullscreen';
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `isFullscreen` | `boolean` | 当前是否处于全屏，随全屏变化事件自动同步 |
-| `isEnabled` | `boolean` (getter) | 当前文档是否支持并允许全屏 |
+| `isEnabled` | `boolean` (getter) | 文档级元素 Fullscreen API 是否可用且被 Permissions Policy 允许（对应 `document.fullscreenEnabled`）。iPhone 上通常为 `false`，但仍可能通过视频原生全屏回退，见 `canRequest` |
+| `via` | `FullscreenVia` (getter) | 当前全屏通道：`'element'`（元素级 API）、`'video-native'`（iOS 系统播放器）或 `'none'`（未全屏） |
 
 ### 静态方法
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| `sync` | `(): void` | 从 `document.fullscreenElement`（含前缀）重新同步 `isFullscreen` |
-| `request` | `(inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<void>` | 请求进入全屏，默认目标为 `document.documentElement` |
-| `exit` | `(): Promise<void>` | 退出全屏 |
-| `toggle` | `(inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<void>` | 在 entering / exiting 之间切换 |
-| `to` | `(inValue: boolean, inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<void>` | 显式设定目标状态 |
+| `sync` | `(): void` | 从 `document.fullscreenElement`（含前缀）与视频原生全屏状态重新同步 `isFullscreen` |
+| `canRequest` | `(inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => boolean` | 判断目标是否存在任意可用全屏路径：元素级方法，或 iOS 视频原生回退（显式 `options.video`、目标本身或容器内首个 `video`） |
+| `request` | `(inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<FullscreenResult>` | 请求进入全屏，默认目标为 `document.documentElement`；元素级 API 不可用时自动回退视频原生全屏 |
+| `exit` | `() => Promise<FullscreenResult>` | 退出全屏；视频原生全屏下 best-effort 调用 `webkitExitFullscreen()`，多数 iPhone 需由系统播放器「完成」按钮退出 |
+| `toggle` | `(inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<FullscreenResult>` | 在 entering / exiting 之间切换 |
+| `to` | `(inValue: boolean, inElement?: HTMLElement, inOptions?: FullscreenRequestOptions) => Promise<FullscreenResult>` | 显式设定目标状态 |
 | `on` | `(inHandler: FullscreenChangeHandler) => FullscreenListener` | 监听全屏变化事件，返回带 `destroy()` 的句柄 |
+
+### `FullscreenResult`
+
+`request` / `exit` / `toggle` / `to` 统一返回的结果对象。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `ok` | `boolean` | 操作是否成功，或本次调用是否产生了预期状态 |
+| `via` | `FullscreenVia` | 本次操作实际使用（或当前生效）的通道 |
+| `target` | `Element \| null` | 全屏目标：元素全屏为容器，视频原生全屏为 `<video>` |
+| `reason` | `string`（可选） | `'unsupported'`、`'already-fullscreen'`、`'not-fullscreen'`、`'error'` |
+| `error` | `unknown`（可选） | `reason === 'error'` 时的底层异常 |
+
+> 1.2.0 起，不支持全屏时不再静默 `resolve(undefined)`，而是 `resolve({ ok: false, via: 'none', reason: 'unsupported' })`。忽略返回值的调用方无需改动。
+
+### 事件
+
+`on(handler)` 的回调签名保持 `(event: Event) => void` 不变：
+
+- 桌面 / Android / iPadOS：接收浏览器原生 `fullscreenchange`（含 `webkit` / `moz` / `ms` 前缀事件）。
+- iPhone Safari / WKWebView 视频原生全屏：库在 `<video>` 上监听 `webkitbeginfullscreen` / `webkitendfullscreen`，归一化为 `document` 上的合成 `fullscreenchange`（`CustomEvent`）。其 `event.detail` 为 `FullscreenChangeDetail`：
+
+```ts
+interface FullscreenChangeDetail {
+  via: 'element' | 'video-native' | 'none';
+  target?: Element | null;
+}
+```
+
+`webkitendfullscreen` 对应的合成事件中，`detail.via` 仍为 `'video-native'`（表示本次变化来自视频原生全屏退出），而静态 `fullscreen.via` 已回到 `'none'`。
 
 ## 类型导出
 
 ```ts
 import type {
+  FullscreenChangeDetail,
+  FullscreenChangeEvent,
   FullscreenChangeHandler,
   FullscreenCapableElement,
   FullscreenDocument,
   FullscreenListener,
-  FullscreenRequestOptions
+  FullscreenRequestOptions,
+  FullscreenResult,
+  FullscreenVia,
+  WebkitFullscreenVideo
 } from '@jswork/fullscreen';
 ```
 
 | 类型 | 说明 |
 | --- | --- |
-| `FullscreenRequestOptions` | 等同于 DOM `FullscreenOptions`（`navigationUI?: 'hide' \| 'show' \| 'auto'`） |
+| `FullscreenVia` | 三选一字符串：`'element'`、`'video-native'`、`'none'` |
+| `FullscreenResult` | 统一操作结果对象 |
+| `FullscreenChangeDetail` | 合成事件 `detail` 的结构 |
+| `FullscreenChangeEvent` | `CustomEvent<FullscreenChangeDetail>` |
+| `FullscreenRequestOptions` | 等同于 DOM `FullscreenOptions`（`navigationUI?: 'hide' \| 'show' \| 'auto'`），另加可选 `video` 兜底目标；`video` 不会透传给原生 `requestFullscreen` |
+| `WebkitFullscreenVideo` | 补充 TS DOM 类型未收录的 `webkitEnterFullscreen` / `webkitExitFullscreen` / `webkitDisplayingFullscreen` |
 | `FullscreenCapableElement` | 含标准与前缀 `requestFullscreen` 方法的元素描述，方法均为可选 |
 | `FullscreenDocument` | 含标准与前缀全屏属性/方法的文档描述，字段均为可选 |
 | `FullscreenChangeHandler` | `(event: Event) => void` |
@@ -58,5 +100,6 @@ import type {
 ```js
 const { default: fullscreen } = require('@jswork/fullscreen');
 
-await fullscreen.request();
+const result = await fullscreen.request();
+console.log(result.via); // 'element' | 'video-native' | 'none'
 ```
